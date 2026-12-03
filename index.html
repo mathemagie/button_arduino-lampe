@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ma lampe connectée</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --ink: #f4f6ff;
+        --muted: #aeb5cc;
+        --panel: rgba(21, 25, 47, 0.8);
+        --border: rgba(255, 255, 255, 0.11);
+        --accent: #ffbf4a;
+      }
+      * { box-sizing: border-box; }
+      body {
+        min-height: 100vh; margin: 0; display: grid; place-items: center;
+        padding: 24px 0; font-family: Inter, ui-rounded, system-ui, sans-serif;
+        color: var(--ink); background: #090b1a;
+      }
+      .ambience {
+        position: fixed; inset: 0; pointer-events: none; opacity: 0;
+        background: radial-gradient(circle at 50% 42%, rgba(255, 184, 61, .29), transparent 42%);
+        transition: opacity .65s ease;
+      }
+      .on .ambience { opacity: 1; }
+      main {
+        width: min(92vw, 520px); text-align: center; padding: 38px 30px 30px;
+        background: var(--panel); border: 1px solid var(--border); border-radius: 32px;
+        box-shadow: 0 25px 80px rgba(0, 0, 0, .42); backdrop-filter: blur(16px);
+      }
+      .eyebrow { margin: 0 0 11px; color: var(--muted); font-size: .76rem; letter-spacing: .14em; text-transform: uppercase; }
+      h1 { margin: 0; font-size: clamp(2rem, 7vw, 3.2rem); letter-spacing: -.055em; }
+      .lamp-zone { height: 275px; display: grid; place-items: center; position: relative; }
+      .lamp-glow {
+        width: 205px; height: 205px; position: absolute; border-radius: 50%;
+        background: radial-gradient(circle, rgba(255, 206, 99, .72), rgba(255, 177, 48, .17) 45%, transparent 70%);
+        opacity: 0; transform: scale(.55); transition: opacity .5s, transform .55s cubic-bezier(.2,.9,.25,1.2);
+      }
+      .on .lamp-glow { opacity: 1; transform: scale(1.4); }
+      .lamp { position: relative; z-index: 1; width: 130px; height: 174px; }
+      .bulb {
+        width: 112px; height: 112px; margin: auto; border: 7px solid #6d7189; border-radius: 50% 50% 45% 45%;
+        background: linear-gradient(145deg, #3c4058, #1d2034); transition: background .45s, border-color .45s, box-shadow .45s;
+      }
+      .on .bulb { border-color: #ffe2a5; background: radial-gradient(circle at 37% 30%, #fffceb 3%, #ffd066 38%, #e9942e 100%); box-shadow: 0 0 34px 12px rgba(255, 184, 61, .66); }
+      .neck { width: 47px; height: 25px; margin: -3px auto 0; border-radius: 0 0 10px 10px; background: #70758b; }
+      .base { width: 74px; height: 31px; margin: 0 auto; border-radius: 5px 5px 13px 13px; background: repeating-linear-gradient(#a3a8b9 0 4px, #555a6b 4px 7px); }
+      .status { margin: 0; font-size: 1.15rem; font-weight: 700; }
+      .status span { color: var(--accent); }
+      .hint { min-height: 45px; margin: 12px auto 24px; max-width: 360px; color: var(--muted); line-height: 1.5; }
+      button {
+        border: 0; border-radius: 999px; padding: 14px 21px; cursor: pointer; color: #171007;
+        font: inherit; font-weight: 800; background: #ffd06a; box-shadow: 0 7px 0 #b9791d; transition: transform .12s, box-shadow .12s;
+      }
+      button:active { transform: translateY(5px); box-shadow: 0 2px 0 #b9791d; }
+      button.connected { color: #f5f7ff; background: #343b60; box-shadow: 0 5px 0 #222741; }
+      .debug {
+        margin-top: 26px; padding: 15px; border: 1px solid var(--border); border-radius: 16px;
+        background: rgba(4, 6, 17, .54); text-align: left;
+      }
+      .debug-title { display: flex; justify-content: space-between; align-items: center; margin: 0 0 10px; font-size: .78rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+      .debug-dot { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #68718e; }
+      .debug-dot.live { background: #5ee68c; box-shadow: 0 0 10px #5ee68c; }
+      #debug-log { margin: 0; min-height: 66px; max-height: 104px; overflow: auto; color: #c6cce3; font: .75rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
+      .fallback { margin: 18px 0 0; color: var(--muted); font-size: .82rem; }
+      code { color: #ffd06a; }
+    </style>
+  </head>
+  <body>
+    <div class="ambience"></div>
+    <main>
+      <p class="eyebrow">Arduino UNO R4 · Lampe interactive</p>
+      <h1>Ma lampe</h1>
+      <div class="lamp-zone" aria-hidden="true"><div class="lamp-glow"></div><div class="lamp"><div class="bulb"></div><div class="neck"></div><div class="base"></div></div></div>
+      <p class="status">La lampe est <span id="state">éteinte</span></p>
+      <p class="hint" id="hint">Branchez l’Arduino, puis connectez-le pour utiliser le bouton physique.</p>
+      <button id="connect" type="button">Connecter l’Arduino</button>
+      <section class="debug" aria-label="Débogage Arduino">
+        <p class="debug-title"><span><i class="debug-dot" id="debug-dot"></i>Débogage</span><span id="presses">0 pression</span></p>
+        <pre id="debug-log">En attente de connexion…</pre>
+      </section>
+      <p class="fallback">Utilisez Chrome ou Edge. La page doit être ouverte via <code>localhost</code>.</p>
+    </main>
+    <script>
+      const connectButton = document.querySelector('#connect');
+      const stateText = document.querySelector('#state');
+      const hint = document.querySelector('#hint');
+      const debugLog = document.querySelector('#debug-log');
+      const debugDot = document.querySelector('#debug-dot');
+      const presses = document.querySelector('#presses');
+      let reader;
+      let pressCount = 0;
+      let receivedInitialState = false;
+
+      function debug(message) {
+        const time = new Date().toLocaleTimeString('fr-FR');
+        debugLog.textContent = `[${time}] ${message}\n${debugLog.textContent}`.trim();
+      }
+
+      function setLamp(isOn) {
+        document.body.classList.toggle('on', isOn);
+        stateText.textContent = isOn ? 'allumée' : 'éteinte';
+      }
+
+      async function readArduino(port) {
+        const decoder = new TextDecoderStream();
+        port.readable.pipeTo(decoder.writable);
+        reader = decoder.readable.getReader();
+        let buffer = '';
+        try {
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += value;
+            const lines = buffer.split(/\r?\n/);
+            buffer = lines.pop();
+            lines.forEach((line) => {
+              const message = line.trim();
+              if (!message) return;
+              debug(`Arduino → ${message}`);
+              if (message === 'ON' || message === 'OFF') {
+                setLamp(message === 'ON');
+                if (receivedInitialState) {
+                  pressCount += 1;
+                  presses.textContent = `${pressCount} pression${pressCount > 1 ? 's' : ''}`;
+                } else {
+                  receivedInitialState = true;
+                  debug('État initial reçu');
+                }
+              }
+            });
+          }
+        } catch (_) {
+          hint.textContent = 'Connexion interrompue. Vous pouvez reconnecter l’Arduino.';
+          connectButton.textContent = 'Reconnecter l’Arduino';
+          connectButton.classList.remove('connected');
+          debugDot.classList.remove('live');
+          debug('Connexion interrompue');
+        }
+      }
+
+      connectButton.addEventListener('click', async () => {
+        if (!('serial' in navigator)) {
+          hint.textContent = 'Web Serial n’est pas disponible ici : ouvrez la page dans Chrome ou Edge.';
+          debug('Web Serial indisponible dans ce navigateur');
+          return;
+        }
+        try {
+          const port = await navigator.serial.requestPort();
+          await port.open({ baudRate: 115200 });
+          connectButton.textContent = 'Arduino connecté';
+          connectButton.classList.add('connected');
+          debugDot.classList.add('live');
+          hint.textContent = 'Prêt ! Appuyez sur le bouton physique pour allumer ou éteindre la lampe.';
+          debug('Port série ouvert à 115200 bauds');
+          readArduino(port);
+        } catch (error) {
+          hint.textContent = 'Connexion annulée ou impossible. Fermez le Moniteur série Arduino puis réessayez.';
+          debug(`Erreur de connexion : ${error.name}`);
+        }
+      });
+    </script>
+  </body>
+</html>
