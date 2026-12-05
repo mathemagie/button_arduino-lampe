@@ -56,6 +56,8 @@
       }
       button:active { transform: translateY(5px); box-shadow: 0 2px 0 #b9791d; }
       button.connected { color: #f5f7ff; background: #343b60; box-shadow: 0 5px 0 #222741; }
+      .actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; }
+      .fullscreen { color: #e8ebf8; background: #343b60; box-shadow: 0 5px 0 #222741; }
       .debug {
         margin-top: 26px; padding: 15px; border: 1px solid var(--border); border-radius: 16px;
         background: rgba(4, 6, 17, .54); text-align: left;
@@ -76,7 +78,10 @@
       <div class="lamp-zone" aria-hidden="true"><div class="lamp-glow"></div><div class="lamp"><div class="bulb"></div><div class="neck"></div><div class="base"></div></div></div>
       <p class="status">La lampe est <span id="state">éteinte</span></p>
       <p class="hint" id="hint">Branchez l’Arduino, puis connectez-le pour utiliser le bouton physique.</p>
-      <button id="connect" type="button">Connecter l’Arduino</button>
+      <div class="actions">
+        <button id="connect" type="button">Connecter l’Arduino</button>
+        <button class="fullscreen" id="fullscreen" type="button" aria-label="Passer en plein écran">⛶ Plein écran</button>
+      </div>
       <section class="debug" aria-label="Débogage Arduino">
         <p class="debug-title"><span><i class="debug-dot" id="debug-dot"></i>Débogage</span><span id="presses">0 pression</span></p>
         <pre id="debug-log">En attente de connexion…</pre>
@@ -85,6 +90,7 @@
     </main>
     <script>
       const connectButton = document.querySelector('#connect');
+      const fullscreenButton = document.querySelector('#fullscreen');
       const stateText = document.querySelector('#state');
       const hint = document.querySelector('#hint');
       const debugLog = document.querySelector('#debug-log');
@@ -103,6 +109,26 @@
         document.body.classList.toggle('on', isOn);
         stateText.textContent = isOn ? 'allumée' : 'éteinte';
       }
+
+      function updateFullscreenButton() {
+        const active = Boolean(document.fullscreenElement);
+        fullscreenButton.textContent = active ? '⛶ Quitter le plein écran' : '⛶ Plein écran';
+        fullscreenButton.setAttribute('aria-label', active ? 'Quitter le plein écran' : 'Passer en plein écran');
+      }
+
+      fullscreenButton.addEventListener('click', async () => {
+        try {
+          if (document.fullscreenElement) {
+            await document.exitFullscreen();
+          } else {
+            await document.documentElement.requestFullscreen();
+          }
+        } catch (_) {
+          debug('Le plein écran n’est pas disponible dans ce navigateur');
+        }
+      });
+
+      document.addEventListener('fullscreenchange', updateFullscreenButton);
 
       async function readArduino(port) {
         const decoder = new TextDecoderStream();
